@@ -22,7 +22,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px so
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script>
-const SB_URL='https://uqmgsydbbypmyltdavrn.supabase.co', SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVxbWdzeWRiYnlwbXlsdGRhdnJuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2NDI3MDIsImV4cCI6MjExMjIxODcwMn0.3YpkzNubr0df5TR_JjUj4QuZr2UfMPP7w_ycx8ZkRWo'; // NUNCA poner la service_role
+const SB_URL='https://zcrchmktrrtyxjmnsqcd.supabase.co', SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpjcmNobWt0cnJ0eXhqbW5zcWNkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4NDU1OTEsImV4cCI6MjExMjQyMTU5MX0.BW0eXR79JaZeeA9MBkzcbfJ3iwp36XTgzhq6qvzVCsI'; // NUNCA poner la service_role
 const sb=supabase.createClient(SB_URL,SB_KEY),$=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $$=n=>'$'+Number(n).toLocaleString('es-AR');let me,tab,T,K,V=[];
