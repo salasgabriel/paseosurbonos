@@ -1,0 +1,79 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PASEO SUR | BONOS</title>
+<style>
+:root{--k:#171717;--r:#C62828;--g:#F4F4F4;--s:#777}*{box-sizing:border-box}
+body{margin:0;font:15px system-ui,sans-serif;color:var(--k);background:#fff}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:3px solid var(--r)}
+.l span{color:var(--r)}nav{display:flex;gap:6px;padding:8px 16px;background:var(--g);flex-wrap:wrap}
+button,input,select{font:inherit;padding:9px 12px;border:1px solid #bbb;border-radius:4px;background:#fff;color:var(--k)}
+button{cursor:pointer;background:var(--k);color:#fff;border-color:var(--k)}button.s{background:#fff;color:var(--k)}button.d{background:var(--r);border-color:var(--r)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--r);outline-offset:1px}
+main{padding:16px;max-width:1000px;margin:auto}.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.card{background:var(--g);padding:14px;border-radius:4px;margin:12px 0}.w{overflow-x:auto}
+table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #ddd;text-align:left;white-space:nowrap}
+.e{display:inline-block;padding:2px 8px;border-radius:3px;font-size:12px;color:#fff;background:var(--s)}
+.e.vigente{background:#2e7d32}.e.vencido,.e.anulado,.e.inexistente,.e.bloqueado{background:var(--r)}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--k);color:#fff;padding:10px 16px;border-radius:4px;display:none;max-width:90%}
+#pr{display:none}@media print{body>*:not(#pr){display:none!important}#pr{display:block;text-align:center;padding:30px;border:2px solid #171717;font-family:system-ui}}
+</style></head><body>
+<header><b class="l">PASEO SUR <span>|</span> BONOS</b><span id="who"></span></header>
+<nav id="nav"></nav><main id="m"></main><div id="toast" role="status"></div><div id="pr"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>
+const SB_URL='https://uqmgsydbbypmyltdavrn.supabase.co', SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVxbWdzeWRiYnlwbXlsdGRhdnJuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2NDI3MDIsImV4cCI6MjExMjIxODcwMn0.3YpkzNubr0df5TR_JjUj4QuZr2UfMPP7w_ycx8ZkRWo'; // NUNCA poner la service_role
+const sb=supabase.createClient(SB_URL,SB_KEY),$=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $$=n=>'$'+Number(n).toLocaleString('es-AR');let me,tab,T,K,V=[];
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';setTimeout(()=>e.style.display='none',4000)}
+async function run(p){const{data,error}=await p;if(error){toast(error.message);throw error}return data}
+async function init(){const{data:{session}}=await sb.auth.getSession();if(!session)return login();
+ me=await run(sb.from('profiles').select('*').eq('id',session.user.id).maybeSingle());
+ if(!me||!me.activo){toast('Usuario sin perfil habilitado');await sb.auth.signOut();return login()}
+ $('who').innerHTML=esc(me.nombre||'')+' <button class="s" onclick="sb.auth.signOut().then(init)">Salir</button>';
+ me.role==='admin'?go('bonos'):merchant()}
+function login(){$('who').textContent='';$('nav').innerHTML='';
+ $('m').innerHTML=`<div class=card><h2>Ingresar</h2><div class=row><input id=u placeholder="Usuario" autocomplete=username><input id=p type=password placeholder="Contraseña" autocomplete=current-password><button onclick=doLogin()>Entrar</button></div></div>`}
+async function doLogin(){let u=$('u').value.trim();if(!u.includes('@'))u+='@bonos.local';
+ const{error}=await sb.auth.signInWithPassword({email:u,password:$('p').value});error?toast('Usuario o contraseña incorrectos'):init()}
+/* ---------- ADMIN ---------- */
+const TABS=['bonos','beneficiarios','comercios','movimientos'];
+function go(t){tab=t;$('nav').innerHTML=TABS.map(x=>`<button class="${x==t?'':'s'}" onclick="go('${x}')">${x}</button>`).join('');({bonos,beneficiarios,comercios,movimientos})[t]()}
+async function bonos(){const[v,b]=await Promise.all([run(sb.from('vouchers_v').select('*').order('emitido',{ascending:false})),run(sb.from('beneficiaries').select('id,nombre').eq('activo',true).order('nombre'))]);V=v;
+ const tot=v.filter(x=>x.estado!='anulado'),em=tot.reduce((a,x)=>a+ +x.importe,0),sa=tot.reduce((a,x)=>a+ +x.saldo,0);
+ $('m').innerHTML=`<div class=row><div class=card>Emitido <b>${$$(em)}</b></div><div class=card>Consumido <b>${$$(em-sa)}</b></div><div class=card>Disponible <b>${$$(sa)}</b></div></div>
+ <div class=card><h3>Emitir bono</h3><div class=row><select id=bb>${b.map(x=>`<option value="${x.id}">${esc(x.nombre)}</option>`).join('')}</select><input id=bi type=number min=1 placeholder=Importe><input id=bv type=date aria-label=Vencimiento><input id=bo placeholder=Observaciones><button onclick=emitir()>Emitir bono</button></div></div>
+ <div class=w><table><tr><th>Código<th>Beneficiario<th>Tipo<th>Importe<th>Saldo<th>Vence<th>Estado<th></tr>${v.map((x,i)=>`<tr><td>${esc(x.codigo)}<td>${esc(x.beneficiario)}<td>${x.tipo}<td>${$$(x.importe)}<td>${$$(x.saldo)}<td>${x.vence}<td><span class="e ${x.estado_ef}">${x.estado_ef}</span><td><button class=s onclick=imprimir(${i})>Imprimir</button> <button class=s onclick="estado('${x.id}','${x.estado=='bloqueado'?'vigente':'bloqueado'}')">${x.estado=='bloqueado'?'Desbloquear':'Bloquear'}</button> <button class=d onclick="estado('${x.id}','anulado')">Anular</button></tr>`).join('')}</table></div>`}
+async function emitir(){await run(sb.rpc('emitir_bono',{p_ben:$('bb').value,p_importe:+$('bi').value,p_vence:$('bv').value,p_obs:$('bo').value||null}));toast('Bono emitido');bonos()}
+async function estado(id,e){const m=prompt('Motivo (obligatorio):');if(!m)return;await run(sb.rpc('set_estado_bono',{p_id:id,p_estado:e,p_motivo:m}));bonos()}
+function imprimir(i){const v=V[i],q=qrcode(0,'M');q.addData(location.origin+location.pathname+'#/validar/'+v.token);q.make();
+ $('pr').innerHTML=`<h1>PASEO SUR <span style="color:#C62828">|</span> BONOS</h1><h2>${esc(v.beneficiario)}</h2><p>${esc(v.codigo)}</p><h1>${$$(v.importe)}</h1><img src="${q.createDataURL(8,4)}" width=260 alt="QR"><p>Emitido: ${v.emitido.slice(0,10)} · Vence: ${v.vence}</p><p style="font-size:13px">Presentá este QR en los comercios adheridos del Paseo Sur. Se puede usar en varias compras hasta agotar el saldo.</p><p style="font-size:9px;word-break:break-all">Clave manual: ${v.token}</p>`;setTimeout(()=>print(),150)}
+async function beneficiarios(){const d=await run(sb.from('beneficiaries').select('*').order('nombre'));
+ $('m').innerHTML=`<div class=card><div class=row><input id=n placeholder="Nombre y apellido"><input id=d placeholder="DNI (opcional)"><select id=t><option>empleado<option>inquilino</select><input id=tel placeholder=Teléfono><button onclick=addB()>Agregar</button></div></div><div class=w><table>${d.map(x=>`<tr><td>${esc(x.nombre)}<td>${esc(x.dni)}<td>${x.tipo}<td>${esc(x.telefono)}<td><button class=s onclick="tog('beneficiaries','${x.id}',${!x.activo})">${x.activo?'Activo':'Inactivo'}</button></tr>`).join('')}</table></div>`}
+async function addB(){await run(sb.from('beneficiaries').insert({nombre:$('n').value,dni:$('d').value||null,tipo:$('t').value,telefono:$('tel').value||null}));beneficiarios()}
+async function tog(t,id,a){await run(sb.from(t).update({activo:a}).eq('id',id));go(tab)}
+async function comercios(){const d=await run(sb.from('merchants').select('*').order('nombre'));
+ $('m').innerHTML=`<div class=card><div class=row><input id=cn placeholder="Nombre comercial"><input id=cr placeholder=Responsable><button onclick=addC()>Agregar comercio</button></div><small>Luego creá su usuario (ver README, paso 7) con el ID de abajo.</small></div><div class=w><table>${d.map(x=>`<tr><td>${esc(x.nombre)}<td>${esc(x.responsable)}<td><small>${x.id}</small><td><button class=s onclick="tog('merchants','${x.id}',${!x.activo})">${x.activo?'Habilitado':'Deshabilitado'}</button></tr>`).join('')}</table></div>`}
+async function addC(){await run(sb.from('merchants').insert({nombre:$('cn').value,responsable:$('cr').value||null}));comercios()}
+async function movimientos(){const d=await run(sb.from('transactions').select('*,merchants(nombre)').order('created_at',{ascending:false}).limit(500));window.MV=d;
+ $('m').innerHTML=`<button onclick=csv()>Exportar CSV</button><div class=w><table><tr><th>Fecha<th>Bono<th>Comercio<th>Importe<th>Saldo ant.<th>Saldo post.</tr>${d.map(x=>`<tr><td>${new Date(x.created_at).toLocaleString('es-AR')}<td>${esc(x.codigo)}<td>${esc(x.merchants?.nombre)}<td>${$$(x.importe)}<td>${$$(x.saldo_anterior)}<td>${$$(x.saldo_posterior)}</tr>`).join('')}</table></div>`}
+function csv(){const r=[['fecha','bono','comercio','importe','saldo_anterior','saldo_posterior'],...MV.map(x=>[x.created_at,x.codigo,x.merchants?.nombre,x.importe,x.saldo_anterior,x.saldo_posterior])];
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([r.map(l=>l.map(c=>'"'+String(c??'').replace(/"/g,'""')+'"').join(',')).join('\n')],{type:'text/csv'}));a.download='movimientos.csv';a.click()}
+/* ---------- COMERCIANTE ---------- */
+function merchant(){$('nav').innerHTML='';
+ $('m').innerHTML=`<div class=card><button onclick=scan() style="width:100%;padding:18px">Escanear QR</button><div id=rd></div><div class=row><input id=mc placeholder="Clave manual del bono"><button class=s onclick="check($('mc').value)">Validar</button></div></div><div id=res></div><h3>Últimos movimientos <small id=tot></small></h3><div id=mv class=w></div>`;
+ const h=location.hash.match(/validar\/(\w+)/);if(h)check(h[1]);mov()}
+async function scan(){const s=new Html5Qrcode('rd');try{await s.start({facingMode:'environment'},{fps:10,qrbox:240},async t=>{await s.stop();check(t)})}catch(e){toast('No se pudo abrir la cámara. Usá la clave manual.')}}
+async function check(t){const m=String(t).match(/validar\/(\w+)/);T=m?m[1]:String(t).trim();K=null;
+ const r=await run(sb.rpc('validar_bono',{p_token:T}));
+ $('res').innerHTML=`<div class=card><span class="e ${r.estado}">${r.estado=='inexistente'?'QR inexistente':r.estado}</span>`+(r.codigo?`<h3>${esc(r.codigo)} · ${esc(r.beneficiario)}</h3><p>Original ${$$(r.importe)} · Saldo <b>${$$(r.saldo)}</b> · Vence ${r.vence}</p>`:'')+(r.estado=='vigente'?`<div class=row><input id=im type=number min=1 placeholder="Importe a descontar" oninput="prev(${r.saldo})"><button onclick="cons(${r.saldo})">Confirmar consumo</button></div><p id=pv></p>`:'')+'</div>'}
+function prev(s){K=null;const i=+$('im').value;$('pv').textContent=i>0?`Saldo anterior ${$$(s)} → posterior ${$$(s-i)}`:''}
+async function cons(s){const i=+$('im').value;if(!(i>0)||!confirm('¿Descontar '+$$(i)+'?'))return;K=K||crypto.randomUUID();
+ const r=await run(sb.rpc('registrar_consumo',{p_token:T,p_importe:i,p_idem:K}));K=null;
+ $('res').innerHTML=`<div class=card><h3>Consumo registrado</h3><p>Operación ${esc(r.id.slice(0,8))}<br>${esc(r.comercio)} · ${esc(r.codigo)}<br>Descontado ${$$(r.importe)} · Saldo restante <b>${$$(r.saldo)}</b><br>${new Date(r.fecha).toLocaleString('es-AR')}</p></div>`;mov()}
+async function mov(){const d=await run(sb.from('transactions').select('*').order('created_at',{ascending:false}).limit(10));
+ const hoy=new Date().toDateString(),t=d.filter(x=>new Date(x.created_at).toDateString()==hoy).reduce((a,x)=>a+ +x.importe,0);$('tot').textContent='· Hoy: '+$$(t);
+ $('mv').innerHTML=`<table>${d.map(x=>`<tr><td>${new Date(x.created_at).toLocaleString('es-AR')}<td>${esc(x.codigo)}<td>${$$(x.importe)}</tr>`).join('')}</table>`}
+window.addEventListener('hashchange',()=>me&&me.role=='merchant'&&merchant());init();
+</script></body></html>
