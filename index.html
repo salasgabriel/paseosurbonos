@@ -28,7 +28,8 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const $$=n=>'$'+Number(n).toLocaleString('es-AR');let me,tab,T,K,V=[];
 function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';setTimeout(()=>e.style.display='none',4000)}
 async function run(p){const{data,error}=await p;if(error){toast(error.message);throw error}return data}
-async function init(){const{data:{session}}=await sb.auth.getSession();if(!session)return login();
+async function init(){try{await init2()}catch(e){await sb.auth.signOut();login()}}
+async function init2(){const{data:{session}}=await sb.auth.getSession();if(!session)return login();
  me=await run(sb.from('profiles').select('*').eq('id',session.user.id).maybeSingle());
  if(!me||!me.activo){toast('Usuario sin perfil habilitado');await sb.auth.signOut();return login()}
  $('who').innerHTML=esc(me.nombre||'')+' <button class="s" onclick="sb.auth.signOut().then(init)">Salir</button>';
