@@ -22,7 +22,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px so
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script>
-const SB_URL='https://zcrchmktrrtyxjmnsqcd.supabase.co', SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpjcmNobWt0cnJ0eXhqbW5zcWNkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4NDU1OTEsImV4cCI6MjExMjQyMTU5MX0.BW0eXR79JaZeeA9MBkzcbfJ3iwp36XTgzhq6qvzVCsI'; // NUNCA poner la service_role
+const SB_URL='https://TU-PROYECTO.supabase.co', SB_KEY='TU_ANON_KEY'; // NUNCA poner la service_role
 const sb=supabase.createClient(SB_URL,SB_KEY),$=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $$=n=>'$'+Number(n).toLocaleString('es-AR');let me,tab,T,K,V=[];
@@ -39,8 +39,8 @@ function login(){$('who').textContent='';$('nav').innerHTML='';
 async function doLogin(){let u=$('u').value.trim();if(!u.includes('@'))u+='@bonos.local';
  const{error}=await sb.auth.signInWithPassword({email:u,password:$('p').value});error?toast('Usuario o contraseña incorrectos'):init()}
 /* ---------- ADMIN ---------- */
-const TABS=['bonos','beneficiarios','comercios','movimientos'];
-function go(t){tab=t;$('nav').innerHTML=TABS.map(x=>`<button class="${x==t?'':'s'}" onclick="go('${x}')">${x}</button>`).join('');({bonos,beneficiarios,comercios,movimientos})[t]()}
+const TABS=['bonos','beneficiarios','comercios','resumen','movimientos'];
+function go(t){tab=t;$('nav').innerHTML=TABS.map(x=>`<button class="${x==t?'':'s'}" onclick="go('${x}')">${x}</button>`).join('');({bonos,beneficiarios,comercios,resumen,movimientos})[t]()}
 async function bonos(){const[v,b]=await Promise.all([run(sb.from('vouchers_v').select('*').order('emitido',{ascending:false})),run(sb.from('beneficiaries').select('id,nombre').eq('activo',true).order('nombre'))]);V=v;
  const tot=v.filter(x=>x.estado!='anulado'),em=tot.reduce((a,x)=>a+ +x.importe,0),sa=tot.reduce((a,x)=>a+ +x.saldo,0);
  $('m').innerHTML=`<div class=row><div class=card>Emitido <b>${$$(em)}</b></div><div class=card>Consumido <b>${$$(em-sa)}</b></div><div class=card>Disponible <b>${$$(sa)}</b></div></div>
@@ -61,6 +61,14 @@ async function movimientos(){const d=await run(sb.from('transactions').select('*
  $('m').innerHTML=`<button onclick=csv()>Exportar CSV</button><div class=w><table><tr><th>Fecha<th>Bono<th>Comercio<th>Importe<th>Saldo ant.<th>Saldo post.</tr>${d.map(x=>`<tr><td>${new Date(x.created_at).toLocaleString('es-AR')}<td>${esc(x.codigo)}<td>${esc(x.merchants?.nombre)}<td>${$$(x.importe)}<td>${$$(x.saldo_anterior)}<td>${$$(x.saldo_posterior)}</tr>`).join('')}</table></div>`}
 function csv(){const r=[['fecha','bono','comercio','importe','saldo_anterior','saldo_posterior'],...MV.map(x=>[x.created_at,x.codigo,x.merchants?.nombre,x.importe,x.saldo_anterior,x.saldo_posterior])];
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([r.map(l=>l.map(c=>'"'+String(c??'').replace(/"/g,'""')+'"').join(',')).join('\n')],{type:'text/csv'}));a.download='movimientos.csv';a.click()}
+async function resumen(){const[m,s]=await Promise.all([run(sb.from('merchants_v').select('*').order('nombre')),run(sb.from('settlements').select('*,merchants(nombre)').order('created_at',{ascending:false}).limit(100))]);window.MR=m;
+ const sm=k=>m.reduce((a,x)=>a+ +x[k],0);
+ $('m').innerHTML=`<div class=row><div class=card>Consumido <b>${$$(sm('consumido'))}</b></div><div class=card>Rendido <b>${$$(sm('rendido'))}</b></div><div class=card>Pendiente de rendir <b>${$$(sm('pendiente'))}</b></div></div>
+ <div class=w><table><tr><th>Comercio<th>Operaciones<th>Promedio<th>Último mov.<th>Consumido<th>Rendido<th>Pendiente<th></tr>${m.map((x,i)=>`<tr><td>${esc(x.nombre)}<td>${x.operaciones}<td>${x.operaciones?$$(x.consumido/x.operaciones):'-'}<td>${x.ultimo?new Date(x.ultimo).toLocaleDateString('es-AR'):'-'}<td>${$$(x.consumido)}<td>${$$(x.rendido)}<td><b>${$$(x.pendiente)}</b><td><button onclick=rendir(${i}) ${x.pendiente>0?'':'disabled'}>Rendir</button></tr>`).join('')}</table></div>
+ <h3>Rendiciones realizadas</h3><div class=w><table><tr><th>Fecha<th>Comercio<th>Importe<th>Observación</tr>${s.map(x=>`<tr><td>${new Date(x.created_at).toLocaleString('es-AR')}<td>${esc(x.merchants?.nombre)}<td>${$$(x.importe)}<td>${esc(x.obs)}</tr>`).join('')}</table></div>`}
+async function rendir(i){const x=MR[i],v=prompt(`${x.nombre}\nPendiente: ${$$(x.pendiente)}\nImporte a rendir:`,x.pendiente);if(v===null)return;const n=+v;if(!(n>0))return toast('Importe inválido');
+ if(!confirm(`¿Descontar ${$$(n)} del saldo de ${x.nombre}?`))return;
+ await run(sb.rpc('registrar_rendicion',{p_merchant:x.id,p_importe:n,p_obs:prompt('Observación (opcional):')||null,p_idem:crypto.randomUUID()}));toast('Rendición registrada');resumen()}
 /* ---------- COMERCIANTE ---------- */
 function merchant(){$('nav').innerHTML='';
  $('m').innerHTML=`<div class=card><button onclick=scan() style="width:100%;padding:18px">Escanear QR</button><div id=rd></div><div class=row><input id=mc placeholder="Clave manual del bono"><button class=s onclick="check($('mc').value)">Validar</button></div></div><div id=res></div><h3>Últimos movimientos <small id=tot></small></h3><div id=mv class=w></div>`;
@@ -73,8 +81,12 @@ function prev(s){K=null;const i=+$('im').value;$('pv').textContent=i>0?`Saldo an
 async function cons(s){const i=+$('im').value;if(!(i>0)||!confirm('¿Descontar '+$$(i)+'?'))return;K=K||crypto.randomUUID();
  const r=await run(sb.rpc('registrar_consumo',{p_token:T,p_importe:i,p_idem:K}));K=null;
  $('res').innerHTML=`<div class=card><h3>Consumo registrado</h3><p>Operación ${esc(r.id.slice(0,8))}<br>${esc(r.comercio)} · ${esc(r.codigo)}<br>Descontado ${$$(r.importe)} · Saldo restante <b>${$$(r.saldo)}</b><br>${new Date(r.fecha).toLocaleString('es-AR')}</p></div>`;mov()}
-async function mov(){const d=await run(sb.from('transactions').select('*').order('created_at',{ascending:false}).limit(10));
- const hoy=new Date().toDateString(),t=d.filter(x=>new Date(x.created_at).toDateString()==hoy).reduce((a,x)=>a+ +x.importe,0);$('tot').textContent='· Hoy: '+$$(t);
- $('mv').innerHTML=`<table>${d.map(x=>`<tr><td>${new Date(x.created_at).toLocaleString('es-AR')}<td>${esc(x.codigo)}<td>${$$(x.importe)}</tr>`).join('')}</table>`}
+async function mov(){const[d,r,sd]=await Promise.all([run(sb.from('transactions').select('*').order('created_at',{ascending:false}).limit(1000)),run(sb.from('settlements').select('*').order('created_at',{ascending:false}).limit(20)),run(sb.rpc('mi_saldo'))]);
+ const hoy=new Date().toDateString(),dias={};d.forEach(x=>{const k=new Date(x.created_at).toLocaleDateString('es-AR');dias[k]=(dias[k]||0)+ +x.importe});
+ $('tot').textContent='· Hoy: '+$$(d.filter(x=>new Date(x.created_at).toDateString()==hoy).reduce((a,x)=>a+ +x.importe,0));
+ $('mv').innerHTML=`<div class=row><div class=card>Acumulado <b>${$$(sd.consumido)}</b></div><div class=card>Ya rendido <b>${$$(sd.rendido)}</b></div><div class=card>A cobrar <b>${$$(sd.pendiente)}</b></div></div>
+ <h4>Por día</h4><table>${Object.entries(dias).map(([k,v])=>`<tr><td>${k}<td>${$$(v)}</tr>`).join('')}</table>
+ <h4>Rendiciones recibidas</h4><table>${r.map(x=>`<tr><td>${new Date(x.created_at).toLocaleDateString('es-AR')}<td>${$$(x.importe)}<td>${esc(x.obs)}</tr>`).join('')||'<tr><td>Todavía no hay rendiciones</tr>'}</table>
+ <h4>Últimos movimientos</h4><table>${d.slice(0,10).map(x=>`<tr><td>${new Date(x.created_at).toLocaleString('es-AR')}<td>${esc(x.codigo)}<td>${$$(x.importe)}</tr>`).join('')}</table>`}
 window.addEventListener('hashchange',()=>me&&me.role=='merchant'&&merchant());init();
 </script></body></html>
