@@ -70,7 +70,7 @@ async function emitirTodos(){const i=+$('bi').value,v=$('bv').value;
  toast(n+' bonos emitidos');bonos()}
  
 async function estado(id,e){const m=prompt('Motivo (obligatorio):');if(!m)return;await run(sb.rpc('set_estado_bono',{p_id:id,p_estado:e,p_motivo:m}));bonos()}
-const FRASE='Desde el Paseo Sur queremos agradecerte por el empeño y la dedicación que pones día a día y desearte a ti y a tu familia unas felices fiestas.'; // editá la frase acá
+const FRASE='Desde el Paseo Sur queremos agradecerte por el empeño y la dedicación que pones día a día y desearte a ti y a tu familia unas ¡¡FELICES FIESTAS!!.'; // editá la frase acá
 const fd=x=>String(x).slice(0,10).split('-').reverse().join('/');
 function bonoHTML(v){const q=qrcode(0,'M');q.addData(location.origin+location.pathname+'#/validar/'+v.token);q.make();
  return `<div class=bono><div class=bh><b>PASEO SUR <i>|</i> BONOS</b><span>${esc(v.codigo)}</span></div><div class=bb><div class=bi><small>BONO DE CONSUMO</small><h2>${esc(v.beneficiario)}${v.dni?` <span style="font-size:14px;font-weight:400;color:#777">· DNI ${esc(v.dni)}</span>`:''}</h2><div class=bm>${$$(v.importe)}</div><p class=bf>${esc(FRASE)}</p><p class=bd>Emitido ${fd(v.emitido)} · Válido hasta ${fd(v.vence)}</p></div><div class=bq><img src="${q.createDataURL(6,2)}" alt="QR"><small>Escaneá en el comercio</small></div></div><div class=bx>Presentá este bono en los comercios adheridos del Paseo Sur. Podés usarlo en varias compras hasta agotar el saldo. · Clave manual: <span>${v.token}</span></div></div>`}
