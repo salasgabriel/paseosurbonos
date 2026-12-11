@@ -54,7 +54,11 @@ function go(t){tab=t;$('nav').innerHTML=TABS.map(x=>`<button class="${x==t?'':'s
 async function bonos(){const[v,b]=await Promise.all([run(sb.from('vouchers_v').select('*').order('emitido',{ascending:false})),run(sb.from('beneficiaries').select('id,nombre').eq('activo',true).order('nombre'))]);V=v;
  const tot=v.filter(x=>x.estado!='anulado'),em=tot.reduce((a,x)=>a+ +x.importe,0),sa=tot.reduce((a,x)=>a+ +x.saldo,0);
  $('m').innerHTML=`<div class=row><div class=card>Emitido <b>${$$(em)}</b></div><div class=card>Consumido <b>${$$(em-sa)}</b></div><div class=card>Disponible <b>${$$(sa)}</b></div></div>
- <div class=card><h3>Emitir bono</h3><div class=row><select id=bb>${b.map(x=>`<option value="${x.id}">${esc(x.nombre)}</option>`).join('')}</select><input id=bi type=number min=1 placeholder=Importe><input id=bv type=date aria-label=Vencimiento><input id=bo placeholder=Observaciones><button onclick=emitir()>Emitir bono</button></div></div>
+ <div class=card><h3>Emitir bono</h3><div class=row><select id=bb>${b.map(x=>`<option value="${x.id}">${esc(x.nombre)}</option>`).join('')}</select><input id=bi type=number min=1 placeholder=Importe><input id=bv type=date aria-label=Vencimiento><input id=bo placeholder=Observaciones>
+
+ <button onclick=emitir()>Emitir bono</button><button class=s onclick=emitirTodos()>Emitir a todos los activos</button>
+ 
+ </div></div>
  <div class=row><button onclick=imprimirTodos()>Imprimir todos los vigentes (PDF)</button></div><div class=w><table><tr><th>Código<th>Beneficiario<th>Tipo<th>Importe<th>Saldo<th>Vence<th>Estado<th></tr>${v.map((x,i)=>`<tr><td>${esc(x.codigo)}<td>${esc(x.beneficiario)}<td>${x.tipo}<td>${$$(x.importe)}<td>${$$(x.saldo)}<td>${x.vence}<td><span class="e ${x.estado_ef}">${x.estado_ef}</span><td><button class=s onclick=imprimir(${i})>Imprimir</button> <button class=s onclick="estado('${x.id}','${x.estado=='bloqueado'?'vigente':'bloqueado'}')">${x.estado=='bloqueado'?'Desbloquear':'Bloquear'}</button> <button class=d onclick="estado('${x.id}','anulado')">Anular</button></tr>`).join('')}</table></div>`}
 async function emitir(){await run(sb.rpc('emitir_bono',{p_ben:$('bb').value,p_importe:+$('bi').value,p_vence:$('bv').value,p_obs:$('bo').value||null}));toast('Bono emitido');bonos()}
 async function estado(id,e){const m=prompt('Motivo (obligatorio):');if(!m)return;await run(sb.rpc('set_estado_bono',{p_id:id,p_estado:e,p_motivo:m}));bonos()}
